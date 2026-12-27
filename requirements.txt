@@ -1,0 +1,11 @@
+torch>=2.4
+transformers>=4.56
+huggingface_hub>=0.30
+numpy
+pandas
+scipy
+scikit-learn>=1.4
+matplotlib
+pyarrow
+PyStemmer
+pytest
