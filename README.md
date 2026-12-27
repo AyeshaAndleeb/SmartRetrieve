@@ -31,7 +31,7 @@ The classifier learns to predict *"searching turns a wrong answer into a right o
 
 - **Model.** `Qwen2.5-1.5B-Instruct`, greedy decoding, half precision on one T4.
 - **Data.** PopQA, TriviaQA and NQ-Open, with 400 train, 200 validation and 400 test questions each. PopQA is split by
-  subject entity. For the other two, test questions come from the official validation split.
+  subject name, and identical questions about different entities are merged. For the other two, test questions come from the official validation split.
 - **Retrieval.** BM25 over 5.2 million Wikipedia abstracts (2017 snapshot), top 5 passages, cached on disk.
 - **Replay.** Answers with and without search are generated for every question, so each policy is evaluated exactly
   rather than simulated.

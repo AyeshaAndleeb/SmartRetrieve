@@ -1,7 +1,9 @@
 """Load PopQA, TriviaQA and NQ-Open at pinned revisions and build disjoint splits.
 
-PopQA ships only one public split, so it is partitioned by *subject entity*: no
-entity appears in two of our splits. For TriviaQA and NQ-Open, our train and
+PopQA ships only one public split, so it is partitioned by *subject name*: no name
+appears in two of our splits. Different entities can share a name ("Who is the author
+of Gold?"), which makes the question ambiguous, so identical questions are merged and
+any of their answers is accepted. For TriviaQA and NQ-Open, our train and
 validation questions come from the official train split and our test questions
 from the official validation split.
 """
@@ -30,24 +32,29 @@ def _read(dataset, prefix, suffix, columns=None):
         raise FileNotFoundError(f"no {prefix}*{suffix} in {repo}")
     paths = [hf_hub_download(repo, f, repo_type="dataset", revision=revision) for f in files]
     if suffix == ".tsv":
-        return pd.concat([pd.read_csv(p, sep="\t") for p in paths], ignore_index=True)
+        return pd.concat([pd.read_csv(p, sep="\t", keep_default_na=False) for p in paths], ignore_index=True)
     return pd.concat([pd.read_parquet(p, columns=columns) for p in paths], ignore_index=True)
 
 
-def load_popqa():
-    df = _read("popqa", "", ".tsv")
-    return [
-        {
-            "id": f"popqa-{r.id}",
+def merge_popqa(records):
+    """Merge identical questions and pool their answers."""
+    merged = {}
+    for r in sorted(records, key=lambda r: r["id"]):
+        answers = json.loads(r["possible_answers"])
+        row = merged.setdefault(normalize(r["question"]), {
+            "id": f"popqa-{r['id']}",
             "dataset": "popqa",
-            "question": r.question,
-            "answers": json.loads(r.possible_answers),
-            "group": str(r.subj_id),
+            "question": r["question"],
+            "answers": [],
+            "group": normalize(r["subj"]),
             "source": "any",
-            "popularity": int(r.s_pop),
-        }
-        for r in df.itertuples()
-    ]
+        })
+        row["answers"] = list(dict.fromkeys(row["answers"] + answers))
+    return list(merged.values())
+
+
+def load_popqa():
+    return merge_popqa(_read("popqa", "", ".tsv").to_dict("records"))
 
 
 def load_triviaqa():

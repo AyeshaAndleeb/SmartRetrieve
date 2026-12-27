@@ -1,7 +1,9 @@
+import json
+
 import pytest
 
 pytest.importorskip("huggingface_hub")
-from smartretrieve.data import make_splits
+from smartretrieve.data import make_splits, merge_popqa
 
 
 def rows(n, source="any"):
@@ -40,3 +42,14 @@ def test_official_validation_questions_only_reach_our_test_split():
 def test_too_few_rows_is_an_error():
     with pytest.raises(ValueError):
         make_splits(rows(10), SIZES, 1)
+
+
+def test_ambiguous_popqa_questions_are_merged_and_share_a_group():
+    def record(i, question, subject, answers):
+        return {"id": i, "question": question, "subj": subject, "possible_answers": json.dumps(answers)}
+    merged = merge_popqa([record(2, "Who is the author of Gold?", "Gold", ["Isaac Asimov"]),
+                          record(1, "Who is the author of Gold?", "Gold", ["Chris Cleave"]),
+                          record(3, "What genre is Gold?", "Gold", ["drama"])])
+    assert [r["id"] for r in merged] == ["popqa-1", "popqa-3"]
+    assert merged[0]["answers"] == ["Chris Cleave", "Isaac Asimov"]
+    assert merged[0]["group"] == merged[1]["group"]

@@ -3,7 +3,7 @@
   "notice": "Pipeline check only. A 135M model on a handful of questions says nothing about the research question.",
   "data_dir": "data/smoke",
   "output_dir": "results/smoke",
-  "seed": 99,
+  "seed": 109,
   "datasets": [
     "popqa",
     "triviaqa",

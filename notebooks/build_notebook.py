@@ -82,7 +82,8 @@ code('run(sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-W", 
 md("""
 ## 3. Data
 
-PopQA has one public split, so it is divided by subject entity. For TriviaQA and NQ-Open, test questions come from
+PopQA has one public split, so it is divided by subject name; identical questions about different entities are merged.
+ For TriviaQA and NQ-Open, test questions come from
 the official validation split and everything else from the official train split.
 """)
 code("""
@@ -97,7 +98,9 @@ groups = {s: {(r["dataset"], r["group"]) for r in rows} for s, rows in splits.it
 assert not groups["train"] & groups["test"], "train/test leakage"
 assert not groups["validation"] & groups["test"], "validation/test leakage"
 assert not groups["train"] & groups["validation"], "train/validation leakage"
-print("no shared entities or questions between splits")
+texts = [r["question"].lower() for rows in splits.values() for r in rows]
+assert len(texts) == len(set(texts)), "a question appears twice"
+print("no shared entities, no repeated questions")
 
 train = pd.DataFrame(splits["train"])
 train.groupby("dataset").head(2)[["dataset", "question", "answers"]]
