@@ -32,12 +32,6 @@ def query_terms(question, stem):
     return list(dict.fromkeys(stem(t) for t in tokens if t not in STOPWORDS))
 
 
-def split_title(text, max_words):
-    """Corpus entries look like 'Title | abstract'."""
-    title, _, body = text.partition(" | ")
-    return {"title": title.strip(), "text": " ".join(body.split()[:max_words])}
-
-
 class WikipediaIndex:
     def __init__(self, folder=None):
         if folder is None:
@@ -68,8 +62,8 @@ class WikipediaIndex:
         candidates = np.flatnonzero(scores >= cutoff)
         return candidates[np.lexsort((candidates, -scores[candidates]))][:k].tolist()
 
-    def texts(self, rows):
-        """Look up documents by row number."""
+    def passages(self, rows):
+        """{row number: {'title', 'text'}} for the given documents."""
         import pyarrow.parquet as pq
         if self._shards is None:
             files = sorted(self.folder.glob("corpus_*.parquet"))
@@ -83,10 +77,13 @@ class WikipediaIndex:
         for row in rows:
             by_shard.setdefault(int(np.searchsorted(ends, row, side="right")), []).append(row)
         for shard, members in sorted(by_shard.items()):
-            table = pq.read_table(files[shard])
-            column = table.column("text" if "text" in table.column_names else table.column_names[0])
-            first = ends[shard] - len(column)
-            found.update({row: column[int(row - first)].as_py() for row in members})
+            table = pq.read_table(files[shard], columns=["id", "title", "text"])
+            first = ends[shard] - table.num_rows
+            for row in members:
+                record = table.slice(int(row - first), 1).to_pylist()[0]
+                if record["id"] != row:
+                    raise RuntimeError(f"corpus row {row} has id {record['id']}")
+                found[row] = {"title": record["title"], "text": record["text"]}
         return found
 
 
@@ -125,12 +122,14 @@ class WikipediaRetriever:
             seconds.append(time.perf_counter() - start)
             if i % 200 == 0:
                 print(f"searched {i}/{len(todo)}", flush=True)
-        texts = index.texts(sorted({row for rows in hits for row in rows}))
+        found = index.passages(sorted({row for rows in hits for row in rows}))
         for question, rows, elapsed in zip(todo, hits, seconds):
             key = self.key(question)
             self.cache[key] = {
                 "key": key, "seconds": round(elapsed, 4),
-                "passages": [split_title(texts[r], self.settings["max_words"]) for r in rows]}
+                "passages": [{"title": found[r]["title"],
+                              "text": " ".join(found[r]["text"].split()[:self.settings["max_words"]])}
+                             for r in rows]}
         if self.cache_path:
             self.cache_path.parent.mkdir(parents=True, exist_ok=True)
             with gzip.open(self.cache_path, "wt", encoding="utf-8") as f:

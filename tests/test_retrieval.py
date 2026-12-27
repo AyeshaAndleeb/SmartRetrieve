@@ -3,11 +3,11 @@ import json
 import numpy as np
 import pytest
 
-from smartretrieve.retrieval import WikipediaIndex, WikipediaRetriever, query_terms, split_title
+from smartretrieve.retrieval import WikipediaIndex, WikipediaRetriever, query_terms
 
-DOCS = ["Baton Rouge | Baton Rouge is the capital of Louisiana.",
-        "Cat | Cats sleep a lot.",
-        "Paris | Paris is the capital of France."]
+DOCS = [{"title": "Baton Rouge", "text": "Baton Rouge is the capital of Louisiana."},
+        {"title": "Cat", "text": "Cats sleep a lot."},
+        {"title": "Paris", "text": "Paris is the capital of France."}]
 
 
 @pytest.fixture
@@ -24,17 +24,14 @@ def index_dir(tmp_path):
     np.save(tmp_path / "indptr.csc.index.npy", np.cumsum([0] + [len(c) for c in columns]))
     (tmp_path / "vocab.index.json").write_text(json.dumps(vocab))
     (tmp_path / "params.index.json").write_text(json.dumps({"num_docs": 3}))
-    pq.write_table(pa.table({"text": DOCS[:2]}), tmp_path / "corpus_0000.parquet")
-    pq.write_table(pa.table({"text": DOCS[2:]}), tmp_path / "corpus_0001.parquet")
+    records = [{"id": i, **doc} for i, doc in enumerate(DOCS)]
+    pq.write_table(pa.Table.from_pylist(records[:2]), tmp_path / "corpus_0000.parquet")
+    pq.write_table(pa.Table.from_pylist(records[2:]), tmp_path / "corpus_0001.parquet")
     return tmp_path
 
 
 def test_query_terms_are_clean_and_unique():
     assert query_terms("The capital of the Capital, a X?", str) == ["capital"]
-
-
-def test_split_title():
-    assert split_title("Paris | one two three", 2) == {"title": "Paris", "text": "one two"}
 
 
 def test_search_ranks_the_right_document_first(index_dir):
@@ -44,8 +41,8 @@ def test_search_ranks_the_right_document_first(index_dir):
     assert index.search("zzz unknown words", 5) == []
 
 
-def test_texts_are_read_from_the_right_shard(index_dir):
-    assert WikipediaIndex(index_dir).texts([0, 2]) == {0: DOCS[0], 2: DOCS[2]}
+def test_passages_are_read_from_the_right_shard(index_dir):
+    assert WikipediaIndex(index_dir).passages([0, 2]) == {0: DOCS[0], 2: DOCS[2]}
 
 
 def test_cache_round_trip_and_offline_mode(index_dir, tmp_path):
@@ -57,6 +54,11 @@ def test_cache_round_trip_and_offline_mode(index_dir, tmp_path):
     assert offline.retrieve("capital of France") == first
     with pytest.raises(KeyError):
         offline.retrieve("never seen")
+
+
+def test_passages_are_cut_to_max_words(index_dir):
+    passage = WikipediaRetriever(max_words=2, index_dir=index_dir).retrieve("Louisiana")["passages"][0]
+    assert passage == {"title": "Baton Rouge", "text": "Baton Rouge"}
 
 
 def test_cache_key_depends_on_settings():
