@@ -1,0 +1,39 @@
+{
+  "name": "smoke",
+  "notice": "Pipeline check only. A 135M model on a handful of questions says nothing about the research question.",
+  "data_dir": "data/smoke",
+  "output_dir": "results/smoke",
+  "seed": 99,
+  "datasets": [
+    "popqa",
+    "triviaqa",
+    "nq"
+  ],
+  "retrieval": {
+    "top_k": 5,
+    "max_words": 120
+  },
+  "search_price": 0.1,
+  "search_price_grid": [
+    0.02,
+    0.05,
+    0.1,
+    0.2,
+    0.3
+  ],
+  "sizes": {
+    "train": 12,
+    "validation": 6,
+    "test": 8
+  },
+  "model": {
+    "name": "HuggingFaceTB/SmolLM2-135M-Instruct",
+    "revision": "12fd25f77366fa6b3b4b768ec3050bf629380bac",
+    "max_new_tokens": 16,
+    "temperature": 0.7
+  },
+  "n_samples": 3,
+  "batch_size": 4,
+  "latency_questions": 3,
+  "n_boot": 500
+}

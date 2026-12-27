@@ -1,0 +1,38 @@
+{
+  "name": "main",
+  "data_dir": "data/main",
+  "output_dir": "results/main",
+  "seed": 13,
+  "datasets": [
+    "popqa",
+    "triviaqa",
+    "nq"
+  ],
+  "retrieval": {
+    "top_k": 5,
+    "max_words": 120
+  },
+  "search_price": 0.1,
+  "search_price_grid": [
+    0.02,
+    0.05,
+    0.1,
+    0.2,
+    0.3
+  ],
+  "sizes": {
+    "train": 400,
+    "validation": 200,
+    "test": 400
+  },
+  "model": {
+    "name": "Qwen/Qwen2.5-1.5B-Instruct",
+    "revision": "989aa7980e4cf806f80c7fef2b1adb7bc71aa306",
+    "max_new_tokens": 32,
+    "temperature": 0.7
+  },
+  "n_samples": 5,
+  "batch_size": 16,
+  "latency_questions": 100,
+  "n_boot": 5000
+}
