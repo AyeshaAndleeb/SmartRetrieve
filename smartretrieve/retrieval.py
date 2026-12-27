@@ -16,6 +16,7 @@ import time
 from pathlib import Path
 
 import numpy as np
+import torch
 
 REPO = "Comet/wikipedia-2017-bm25"
 REVISION = "82673966c579b62214284e047f71dd8c2f28874a"
@@ -55,10 +56,10 @@ class WikipediaIndex:
             if token is not None:
                 span = slice(self.starts[token], self.starts[token + 1])
                 scores[self.docs[span]] += self.values[span]
-        k = min(k, int((scores > 0).sum()))
-        if k == 0:
-            return []
-        cutoff = np.partition(scores, -k)[-k]
+        # torch.topk is several times faster than np.partition on this array.
+        cutoff = float(torch.topk(torch.from_numpy(scores), min(k, self.n_docs)).values[-1])
+        if cutoff <= 0:  # fewer than k documents match
+            cutoff = np.nextafter(np.float32(0), np.float32(1))
         candidates = np.flatnonzero(scores >= cutoff)
         return candidates[np.lexsort((candidates, -scores[candidates]))][:k].tolist()
 
