@@ -4,6 +4,9 @@ import time
 
 import torch
 from transformers import AutoModelForCausalLM, AutoTokenizer, GenerationConfig
+from transformers.utils import logging
+
+logging.disable_progress_bar()
 
 CLOSED_SYSTEM = (
     "Answer the question with a short phrase of a few words. "

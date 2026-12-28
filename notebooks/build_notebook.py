@@ -57,9 +57,11 @@ def run(*command):
         raise RuntimeError(f"failed: {' '.join(command)}")
 
 
-if not Path("smartretrieve").is_dir():
-    if not Path("SmartRetrieve").is_dir():
-        run("git", "clone", "--depth", "1", REPO)
+if not Path("configs/main.json").is_file():
+    if Path("SmartRetrieve/.git").is_dir():
+        run("git", "-C", "SmartRetrieve", "pull", "-q", "--ff-only")
+    else:
+        run("git", "clone", "-q", "--depth", "1", REPO)
     os.chdir("SmartRetrieve")
 sys.path.insert(0, os.getcwd())
 run(sys.executable, "-m", "pip", "install", "-q", "PyStemmer", "pytest", "transformers>=4.56")
